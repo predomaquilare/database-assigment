@@ -2,6 +2,8 @@ DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'app_reservas') THEN
     CREATE ROLE app_reservas LOGIN PASSWORD 'zeppeli';
+  ELSE
+    ALTER ROLE app_reservas LOGIN PASSWORD 'zeppeli';
   END IF;
 END;
 $$;
