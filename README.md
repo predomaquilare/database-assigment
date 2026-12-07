@@ -200,8 +200,6 @@ erDiagram
 - Sala e recurso se relacionam de forma N:N (uma sala tem vários recursos e um recurso existe em
   várias salas); o atributo **quantidade** pertence ao relacionamento, não a nenhuma das pontas.
 
-> A versão desenhada à mão do DER conceitual fica em `docs/der-conceitual.png`.
-
 ### 4.2 DER lógico
 
 Tabelas reais, tipos, chaves primárias (PK), estrangeiras (FK) e únicas (UK):
