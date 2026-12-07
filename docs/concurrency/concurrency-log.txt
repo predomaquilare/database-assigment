@@ -1,0 +1,219 @@
+Demonstracao de concorrencia (terminais reais) - banco reservas - 2026-12-07 07:33:33 -03
+PostgreSQL: PostgreSQL 14.24 (Ubuntu 14.24-0ubuntu0.22.04.1) on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 11.4.0-1ubuntu1~22.04.3) 11.4.0, 64-bit
+A e B: app_reservas (TCP localhost). MONITOR: xarope (peer) para pg_stat_activity/pg_locks.
+
+===== LIMPEZA (inicio): cancelando reservas de teste ativas =====
+(nenhuma reserva de teste ativa)
+
+===== CENARIO 1: conflito de sala, A faz COMMIT =====
+T0 = 07:33:34.113
+captura cenario1-1-bloqueio.png as 07:33:38.979
+captura cenario1-2-final.png as 07:33:41.762
+
+07:33:34.159 [A] Timing is on.
+07:33:34.160 [A] BEGIN;
+07:33:34.161 [A] BEGIN
+07:33:34.162 [A] Time: 0.111 ms
+07:33:34.164 [A] SELECT create_reservation(21, 6, '2027-01-12 09:00-03', '2027-01-12 11:00-03') AS reservation_id;
+07:33:34.165 [A]  reservation_id 
+07:33:34.166 [A] ----------------
+07:33:34.167 [A]           12027
+07:33:34.168 [A] (1 row)
+07:33:34.169 [A] 
+07:33:34.170 [A] Time: 3.609 ms
+07:33:34.171 [A] SELECT pg_sleep(6) 
+07:33:36.161 [B] Timing is on.
+07:33:36.163 [B] SELECT create_reservation(22, 6, '2027-01-12 10:00-03', '2027-01-12 12:00-03') AS reservation_id;
+07:33:38.118 [MON] -- como xarope: quem esta esperando o que?
+07:33:38.142 [MON] SELECT pid, usename, state, wait_event_type, wait_event,
+07:33:38.143 [MON]        pg_blocking_pids(pid) AS blocked_by, left(query, 60) AS query
+07:33:38.144 [MON] FROM pg_stat_activity
+07:33:38.145 [MON] WHERE datname = current_database() AND usename = 'app_reservas'
+07:33:38.146 [MON] ORDER BY backend_start;
+07:33:38.147 [MON]   pid   |   usename    | state  | wait_event_type |  wait_event   | blocked_by |                            query                             
+07:33:38.148 [MON] --------+--------------+--------+-----------------+---------------+------------+--------------------------------------------------------------
+07:33:38.149 [MON]  213141 | app_reservas | active | Timeout         | PgSleep       | {}         | SELECT pg_sleep(6) 
+07:33:38.150 [MON]  213161 | app_reservas | active | Lock            | transactionid | {213141}   | SELECT create_reservation(22, 6, '2027-01-12 10:00-03', '202
+07:33:38.151 [MON] (2 rows)
+07:33:38.152 [MON] 
+07:33:38.153 [MON] SELECT l.pid, l.locktype, l.relation::regclass AS relation, l.page, l.tuple,
+07:33:38.154 [MON]        l.transactionid AS xid, l.mode, l.granted
+07:33:38.155 [MON] FROM pg_locks l JOIN pg_stat_activity a ON a.pid = l.pid
+07:33:38.156 [MON] WHERE a.datname = current_database() AND a.usename = 'app_reservas'
+07:33:38.157 [MON]   AND (l.locktype IN ('tuple', 'transactionid') OR NOT l.granted)
+07:33:38.158 [MON] ORDER BY l.pid, l.granted DESC, l.locktype;
+07:33:38.159 [MON]   pid   |   locktype    | relation | page | tuple | xid  |     mode      | granted 
+07:33:38.160 [MON] --------+---------------+----------+------+-------+------+---------------+---------
+07:33:38.161 [MON]  213141 | transactionid |          |      |       | 1408 | ExclusiveLock | t
+07:33:38.162 [MON]  213161 | transactionid |          |      |       | 1410 | ExclusiveLock | t
+07:33:38.163 [MON]  213161 | transactionid |          |      |       | 1411 | ExclusiveLock | t
+07:33:38.164 [MON]  213161 | transactionid |          |      |       | 1408 | ShareLock     | f
+07:33:38.165 [MON] (4 rows)
+07:33:38.166 [MON] 
+07:33:40.167 [A] Time: 6002.119 ms (00:06.002)
+07:33:40.169 [A] COMMIT;
+07:33:40.172 [A] COMMIT
+07:33:40.172 [B] ERROR:  Time conflict: the room is already reserved during part of this period.
+07:33:40.173 [B] CONTEXT:  PL/pgSQL function create_reservation(integer,integer,timestamp with time zone,timestamp with time zone) line 25 at RAISE
+07:33:40.174 [A] Time: 4.859 ms
+07:33:40.176 [B] Time: 4009.834 ms (00:04.010)
+07:33:41.119 [MON] -- como app_reservas: estado final
+07:33:41.168 [MON] SELECT reservation_id, room_name, starts_at, ends_at, user_name, status FROM v_daily_agenda WHERE room_id = 6 AND reservation_date = '2027-01-12';
+07:33:41.171 [MON]  reservation_id | room_name |       starts_at        |        ends_at         | user_name | status 
+07:33:41.173 [MON] ----------------+-----------+------------------------+------------------------+-----------+--------
+07:33:41.175 [MON]           12027 | Sala 06   | 2027-01-12 09:00:00-03 | 2027-01-12 11:00:00-03 | Aluno 21  | ACTIVE
+07:33:41.177 [MON] (1 row)
+07:33:41.178 [MON] 
+
+===== CENARIO 2: conflito de sala, A faz ROLLBACK =====
+T0 = 07:33:43.762
+captura cenario2-1-bloqueio.png as 07:33:48.624
+captura cenario2-2-final.png as 07:33:51.400
+
+07:33:43.820 [A] Timing is on.
+07:33:43.822 [A] BEGIN;
+07:33:43.823 [A] BEGIN
+07:33:43.824 [A] Time: 0.164 ms
+07:33:43.825 [A] SELECT create_reservation(21, 6, '2027-01-13 09:00-03', '2027-01-13 11:00-03') AS reservation_id;
+07:33:43.826 [A]  reservation_id 
+07:33:43.826 [A] ----------------
+07:33:43.827 [A]           12029
+07:33:43.828 [A] (1 row)
+07:33:43.828 [A] 
+07:33:43.829 [A] Time: 2.883 ms
+07:33:43.830 [A] SELECT pg_sleep(6) 
+07:33:45.798 [B] Timing is on.
+07:33:45.799 [B] SELECT create_reservation(22, 6, '2027-01-13 10:00-03', '2027-01-13 12:00-03') AS reservation_id;
+07:33:47.766 [MON] -- como xarope: quem esta esperando o que?
+07:33:47.788 [MON] SELECT pid, usename, state, wait_event_type, wait_event,
+07:33:47.789 [MON]        pg_blocking_pids(pid) AS blocked_by, left(query, 60) AS query
+07:33:47.790 [MON] FROM pg_stat_activity
+07:33:47.791 [MON] WHERE datname = current_database() AND usename = 'app_reservas'
+07:33:47.792 [MON] ORDER BY backend_start;
+07:33:47.793 [MON]   pid   |   usename    | state  | wait_event_type |  wait_event   | blocked_by |                            query                             
+07:33:47.794 [MON] --------+--------------+--------+-----------------+---------------+------------+--------------------------------------------------------------
+07:33:47.795 [MON]  213593 | app_reservas | active | Timeout         | PgSleep       | {}         | SELECT pg_sleep(6) 
+07:33:47.796 [MON]  213613 | app_reservas | active | Lock            | transactionid | {213593}   | SELECT create_reservation(22, 6, '2027-01-13 10:00-03', '202
+07:33:47.797 [MON] (2 rows)
+07:33:47.797 [MON] 
+07:33:47.798 [MON] SELECT l.pid, l.locktype, l.relation::regclass AS relation, l.page, l.tuple,
+07:33:47.799 [MON]        l.transactionid AS xid, l.mode, l.granted
+07:33:47.800 [MON] FROM pg_locks l JOIN pg_stat_activity a ON a.pid = l.pid
+07:33:47.801 [MON] WHERE a.datname = current_database() AND a.usename = 'app_reservas'
+07:33:47.802 [MON]   AND (l.locktype IN ('tuple', 'transactionid') OR NOT l.granted)
+07:33:47.803 [MON] ORDER BY l.pid, l.granted DESC, l.locktype;
+07:33:47.804 [MON]   pid   |   locktype    | relation | page | tuple | xid  |     mode      | granted 
+07:33:47.805 [MON] --------+---------------+----------+------+-------+------+---------------+---------
+07:33:47.807 [MON]  213593 | transactionid |          |      |       | 1412 | ExclusiveLock | t
+07:33:47.808 [MON]  213613 | transactionid |          |      |       | 1414 | ExclusiveLock | t
+07:33:47.809 [MON]  213613 | transactionid |          |      |       | 1415 | ExclusiveLock | t
+07:33:47.810 [MON]  213613 | transactionid |          |      |       | 1412 | ShareLock     | f
+07:33:47.812 [MON] (4 rows)
+07:33:47.813 [MON] 
+07:33:49.831 [A] Time: 6006.257 ms (00:06.006)
+07:33:49.834 [A] ROLLBACK;
+07:33:49.836 [A] ROLLBACK
+07:33:49.838 [A] Time: 0.572 ms
+07:33:49.838 [B]  reservation_id 
+07:33:49.840 [B] ----------------
+07:33:49.842 [B]           12030
+07:33:49.844 [B] (1 row)
+07:33:49.846 [B] 
+07:33:49.848 [B] Time: 4039.277 ms (00:04.039)
+07:33:50.767 [MON] -- como app_reservas: estado final
+07:33:50.799 [MON] SELECT reservation_id, room_name, starts_at, ends_at, user_name, status FROM v_daily_agenda WHERE room_id = 6 AND reservation_date = '2027-01-13';
+07:33:50.801 [MON]  reservation_id | room_name |       starts_at        |        ends_at         | user_name | status 
+07:33:50.802 [MON] ----------------+-----------+------------------------+------------------------+-----------+--------
+07:33:50.804 [MON]           12030 | Sala 06   | 2027-01-13 10:00:00-03 | 2027-01-13 12:00:00-03 | Aluno 22  | ACTIVE
+07:33:50.806 [MON] (1 row)
+07:33:50.808 [MON] 
+
+===== CENARIO 3: limite de 2 reservas futuras por usuario =====
+T0 = 07:33:53.422
+captura cenario3-1-bloqueio.png as 07:33:58.275
+captura cenario3-2-final.png as 07:34:01.093
+
+07:33:52.789 [B] -- preparacao, antes de T0 (autocommit): usuario 23 recebe 1 reserva futura
+07:33:52.819 [B] SELECT create_reservation(23, 9, '2027-01-14 09:00-03', '2027-01-14 10:00-03') AS reservation_id;
+07:33:52.825 [B]  reservation_id 
+07:33:52.825 [B] ----------------
+07:33:52.826 [B]           12031
+07:33:52.827 [B] (1 row)
+07:33:52.828 [B] 
+07:33:52.829 [B] SELECT count(*) AS reservas_ativas_futuras_usuario_23 FROM v_user_reservations WHERE user_id = 23 AND status = 'ACTIVE' AND starts_at > now();
+07:33:52.830 [B]  reservas_ativas_futuras_usuario_23 
+07:33:52.830 [B] ------------------------------------
+07:33:52.831 [B]                                   1
+07:33:52.832 [B] (1 row)
+07:33:52.833 [B] 
+07:33:52.835 [B] 
+07:33:53.501 [A] Timing is on.
+07:33:53.502 [A] BEGIN;
+07:33:53.503 [A] BEGIN
+07:33:53.504 [A] Time: 0.056 ms
+07:33:53.505 [A] SELECT create_reservation(23, 7, '2027-01-15 09:00-03', '2027-01-15 10:00-03') AS reservation_id;
+07:33:53.506 [A]  reservation_id 
+07:33:53.507 [A] ----------------
+07:33:53.508 [A]           12032
+07:33:53.509 [A] (1 row)
+07:33:53.510 [A] 
+07:33:53.511 [A] Time: 2.276 ms
+07:33:53.512 [A] SELECT pg_sleep(6) 
+07:33:55.470 [B] Timing is on.
+07:33:55.472 [B] SELECT create_reservation(23, 8, '2027-01-15 09:00-03', '2027-01-15 10:00-03') AS reservation_id;
+07:33:57.427 [MON] -- como xarope: quem esta esperando o que?
+07:33:57.458 [MON] SELECT pid, usename, state, wait_event_type, wait_event,
+07:33:57.459 [MON]        pg_blocking_pids(pid) AS blocked_by, left(query, 60) AS query
+07:33:57.461 [MON] FROM pg_stat_activity
+07:33:57.462 [MON] WHERE datname = current_database() AND usename = 'app_reservas'
+07:33:57.462 [MON] ORDER BY backend_start;
+07:33:57.463 [MON]   pid   |   usename    | state  | wait_event_type |  wait_event   | blocked_by |                            query                             
+07:33:57.464 [MON] --------+--------------+--------+-----------------+---------------+------------+--------------------------------------------------------------
+07:33:57.465 [MON]  214083 | app_reservas | active | Timeout         | PgSleep       | {}         | SELECT pg_sleep(6) 
+07:33:57.466 [MON]  214105 | app_reservas | active | Lock            | transactionid | {214083}   | SELECT create_reservation(23, 8, '2027-01-15 09:00-03', '202
+07:33:57.467 [MON] (2 rows)
+07:33:57.468 [MON] 
+07:33:57.469 [MON] SELECT l.pid, l.locktype, l.relation::regclass AS relation, l.page, l.tuple,
+07:33:57.470 [MON]        l.transactionid AS xid, l.mode, l.granted
+07:33:57.471 [MON] FROM pg_locks l JOIN pg_stat_activity a ON a.pid = l.pid
+07:33:57.472 [MON] WHERE a.datname = current_database() AND a.usename = 'app_reservas'
+07:33:57.473 [MON]   AND (l.locktype IN ('tuple', 'transactionid') OR NOT l.granted)
+07:33:57.474 [MON] ORDER BY l.pid, l.granted DESC, l.locktype;
+07:33:57.475 [MON]   pid   |   locktype    | relation | page | tuple | xid  |     mode      | granted 
+07:33:57.476 [MON] --------+---------------+----------+------+-------+------+---------------+---------
+07:33:57.477 [MON]  214083 | transactionid |          |      |       | 1418 | ExclusiveLock | t
+07:33:57.477 [MON]  214105 | tuple         | app_user |    0 |    23 |      | ExclusiveLock | t
+07:33:57.478 [MON]  214105 | transactionid |          |      |       | 1418 | ShareLock     | f
+07:33:57.479 [MON] (3 rows)
+07:33:57.480 [MON] 
+07:33:59.511 [A] Time: 6006.405 ms (00:06.006)
+07:33:59.513 [A] COMMIT;
+07:33:59.514 [B] ERROR:  The limit of 2 reservations per user has already been reached.
+07:33:59.515 [A] COMMIT
+07:33:59.516 [B] CONTEXT:  PL/pgSQL function fn_validate_reservation() line 20 at RAISE
+07:33:59.517 [A] Time: 1.069 ms
+07:33:59.518 [B] SQL statement "INSERT INTO reservation (user_id, room_id, period)
+07:33:59.519 [B]   VALUES (p_user_id, p_room_id, tstzrange(p_start, p_end, '[)'))
+07:33:59.521 [B]   RETURNING id"
+07:33:59.523 [B] PL/pgSQL function create_reservation(integer,integer,timestamp with time zone,timestamp with time zone) line 17 at SQL statement
+07:33:59.524 [B] Time: 4043.535 ms (00:04.044)
+07:34:00.427 [MON] -- como app_reservas: estado final
+07:34:00.476 [MON] SELECT reservation_id, room_name, starts_at, ends_at, user_name, status FROM v_daily_agenda WHERE room_id IN (7, 8) AND reservation_date = '2027-01-15';
+07:34:00.478 [MON]  reservation_id | room_name |       starts_at        |        ends_at         | user_name | status 
+07:34:00.480 [MON] ----------------+-----------+------------------------+------------------------+-----------+--------
+07:34:00.482 [MON]           12032 | Sala 07   | 2027-01-15 09:00:00-03 | 2027-01-15 10:00:00-03 | Aluno 23  | ACTIVE
+07:34:00.483 [MON] (1 row)
+07:34:00.485 [MON] 
+07:34:00.486 [MON] SELECT count(*) AS reservas_ativas_futuras_usuario_23 FROM v_user_reservations WHERE user_id = 23 AND status = 'ACTIVE' AND starts_at > now();
+07:34:00.487 [MON]  reservas_ativas_futuras_usuario_23 
+07:34:00.488 [MON] ------------------------------------
+07:34:00.490 [MON]                                   2
+07:34:00.491 [MON] (1 row)
+07:34:00.493 [MON] 
+
+===== LIMPEZA (fim): cancelando reservas de teste ativas =====
+cancel_reservation(12027, 21) -> OK
+cancel_reservation(12030, 22) -> OK
+cancel_reservation(12031, 23) -> OK
+cancel_reservation(12032, 23) -> OK
+

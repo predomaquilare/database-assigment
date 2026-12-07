@@ -1,0 +1,116 @@
+       room        | room_type  |       equipment        | quantity 
+-------------------+------------+------------------------+----------
+ Auditorio Central | AUDITORIUM | Air conditioning       |        3
+ Auditorio Central | AUDITORIUM | Computers              |        3
+ Lab 04            | LABORATORY | Air conditioning       |        5
+ Lab 04            | LABORATORY | Computers              |        5
+ Lab 08            | LABORATORY | Air conditioning       |        4
+ Lab 08            | LABORATORY | Computers              |        4
+ Sala 01           | CLASSROOM  | Interactive whiteboard |        2
+ Sala 01           | CLASSROOM  | Projector              |        2
+ Sala 01           | CLASSROOM  | Sound system           |        2
+ Sala 02           | CLASSROOM  | Air conditioning       |        3
+ Sala 02           | CLASSROOM  | Computers              |        3
+ Sala 03           | CLASSROOM  | Interactive whiteboard |        4
+ Sala 03           | CLASSROOM  | Projector              |        4
+ Sala 03           | CLASSROOM  | Sound system           |        4
+ Sala 05           | CLASSROOM  | Interactive whiteboard |        1
+ Sala 05           | CLASSROOM  | Projector              |        1
+ Sala 05           | CLASSROOM  | Sound system           |        1
+ Sala 06           | CLASSROOM  | Air conditioning       |        2
+ Sala 06           | CLASSROOM  | Computers              |        2
+ Sala 07           | CLASSROOM  | Interactive whiteboard |        3
+ Sala 07           | CLASSROOM  | Projector              |        3
+ Sala 07           | CLASSROOM  | Sound system           |        3
+ Sala 09           | CLASSROOM  | Interactive whiteboard |        5
+ Sala 09           | CLASSROOM  | Projector              |        5
+ Sala 09           | CLASSROOM  | Sound system           |        5
+ Sala 10           | CLASSROOM  | Air conditioning       |        1
+ Sala 10           | CLASSROOM  | Computers              |        1
+ Sala 11           | CLASSROOM  | Interactive whiteboard |        2
+ Sala 11           | CLASSROOM  | Projector              |        2
+ Sala 11           | CLASSROOM  | Sound system           |        2
+(30 rows)
+
+  room   | total_reservations | cancelled | cancellation_pct 
+---------+--------------------+-----------+------------------
+ Lab 08  |               1000 |       114 |            11.40
+ Sala 03 |               1001 |       111 |            11.09
+ Sala 05 |               1000 |       105 |            10.50
+ Sala 02 |               1001 |       105 |            10.49
+ Sala 09 |               1004 |       102 |            10.16
+(5 rows)
+
+ id |   name   |  type   
+----+----------+---------
+  3 | Aluno 3  | STUDENT
+  6 | Aluno 6  | STUDENT
+  7 | Aluno 7  | STUDENT
+  8 | Aluno 8  | STUDENT
+  9 | Aluno 9  | STUDENT
+ 10 | Aluno 10 | STUDENT
+ 11 | Aluno 11 | STUDENT
+ 12 | Aluno 12 | STUDENT
+ 13 | Aluno 13 | STUDENT
+ 14 | Aluno 14 | STUDENT
+ 15 | Aluno 15 | STUDENT
+ 16 | Aluno 16 | STUDENT
+ 17 | Aluno 17 | STUDENT
+ 18 | Aluno 18 | STUDENT
+ 19 | Aluno 19 | STUDENT
+(15 rows)
+
+       room        | total_hours | above_average 
+-------------------+-------------+---------------
+ Auditorio Central |      1652.0 |         272.3
+ Sala 11           |      1583.0 |         203.3
+ Sala 10           |      1568.0 |         188.3
+ Sala 09           |      1503.0 |         123.3
+ Sala 07           |      1414.0 |          34.3
+ Lab 08            |      1411.0 |          31.3
+(6 rows)
+
+   month    | rank_in_month |     room_name     | occupancy_pct 
+------------+---------------+-------------------+---------------
+ 2026-01-01 |             1 | Auditorio Central |         56.45
+ 2026-01-01 |             2 | Sala 11           |         55.11
+ 2026-01-01 |             3 | Sala 10           |         51.88
+ 2026-02-01 |             1 | Auditorio Central |         55.06
+ 2026-02-01 |             2 | Sala 10           |         53.27
+ 2026-02-01 |             3 | Sala 11           |         49.11
+ 2026-03-01 |             1 | Sala 10           |         52.15
+ 2026-03-01 |             2 | Auditorio Central |         51.61
+ 2026-03-01 |             3 | Sala 07           |         48.66
+ 2026-04-01 |             1 | Sala 11           |         56.94
+ 2026-04-01 |             2 | Auditorio Central |         53.89
+ 2026-04-01 |             3 | Sala 10           |         50.83
+ 2026-05-01 |             1 | Auditorio Central |         55.91
+ 2026-05-01 |             2 | Sala 11           |         52.15
+ 2026-05-01 |             3 | Sala 09           |         50.00
+ 2026-06-01 |             1 | Sala 09           |         54.17
+ 2026-06-01 |             2 | Auditorio Central |         53.89
+ 2026-06-01 |             3 | Sala 10           |         53.61
+ 2026-07-01 |             1 | Sala 11           |         55.65
+ 2026-07-01 |             2 | Auditorio Central |         55.38
+ 2026-07-01 |             3 | Sala 10           |         54.57
+ 2026-08-01 |             1 | Auditorio Central |         58.33
+ 2026-08-01 |             2 | Sala 11           |         55.11
+ 2026-08-01 |             3 | Sala 10           |         53.76
+ 2026-09-01 |             1 | Sala 10           |         13.33
+ 2026-09-01 |             2 | Lab 08            |         12.78
+ 2026-09-01 |             2 | Sala 07           |         12.78
+ 2026-09-01 |             2 | Auditorio Central |         12.78
+ 2026-12-01 |             1 | Sala 01           |          1.08
+ 2026-12-01 |             2 | Sala 02           |          0.54
+ 2026-12-01 |             3 | Auditorio Central |          0.00
+ 2026-12-01 |             3 | Sala 03           |          0.00
+ 2026-12-01 |             3 | Sala 09           |          0.00
+ 2026-12-01 |             3 | Sala 10           |          0.00
+ 2026-12-01 |             3 | Lab 04            |          0.00
+ 2026-12-01 |             3 | Lab 08            |          0.00
+ 2026-12-01 |             3 | Sala 11           |          0.00
+ 2026-12-01 |             3 | Sala 05           |          0.00
+ 2026-12-01 |             3 | Sala 06           |          0.00
+ 2026-12-01 |             3 | Sala 07           |          0.00
+(40 rows)
+

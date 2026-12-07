@@ -1,0 +1,120 @@
+=== ANTES: sem indices ===
+DROP INDEX
+DROP INDEX
+ANALYZE
+--- Consulta A: historico do usuario 7 ---
+                                                        QUERY PLAN                                                        
+--------------------------------------------------------------------------------------------------------------------------
+ Hash Join  (cost=1.27..299.61 rows=198 width=62) (actual time=0.021..0.458 rows=201 loops=1)
+   Hash Cond: (r.room_id = rm.id)
+   Buffers: shared hit=115
+   ->  Nested Loop  (cost=0.00..296.65 rows=198 width=64) (actual time=0.014..0.417 rows=201 loops=1)
+         Buffers: shared hit=114
+         ->  Seq Scan on app_user u  (cost=0.00..1.62 rows=1 width=22) (actual time=0.006..0.007 rows=1 loops=1)
+               Filter: (id = 7)
+               Rows Removed by Filter: 49
+               Buffers: shared hit=1
+         ->  Seq Scan on reservation r  (cost=0.00..293.04 rows=198 width=46) (actual time=0.007..0.399 rows=201 loops=1)
+               Filter: ((user_id = 7) AND (status = 'DONE'::reservation_status))
+               Rows Removed by Filter: 11802
+               Buffers: shared hit=113
+   ->  Hash  (cost=1.12..1.12 rows=12 width=12) (actual time=0.004..0.004 rows=12 loops=1)
+         Buckets: 1024  Batches: 1  Memory Usage: 9kB
+         Buffers: shared hit=1
+         ->  Seq Scan on room rm  (cost=0.00..1.12 rows=12 width=12) (actual time=0.001..0.002 rows=12 loops=1)
+               Buffers: shared hit=1
+ Planning:
+   Buffers: shared hit=197
+ Planning Time: 0.234 ms
+ Execution Time: 0.479 ms
+(22 rows)
+
+--- Consulta B: agenda da sala 5 em 2026-03-10 ---
+                                                                                          QUERY PLAN                                                                                           
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Nested Loop  (cost=0.00..418.82 rows=4 width=58) (actual time=0.724..0.739 rows=3 loops=1)
+   Join Filter: (r.user_id = u.id)
+   Rows Removed by Join Filter: 147
+   Buffers: shared hit=115
+   ->  Seq Scan on app_user u  (cost=0.00..1.50 rows=50 width=22) (actual time=0.001..0.003 rows=50 loops=1)
+         Buffers: shared hit=1
+   ->  Materialize  (cost=0.00..414.28 rows=4 width=46) (actual time=0.004..0.014 rows=3 loops=50)
+         Buffers: shared hit=114
+         ->  Nested Loop  (cost=0.00..414.26 rows=4 width=46) (actual time=0.218..0.717 rows=3 loops=1)
+               Buffers: shared hit=114
+               ->  Seq Scan on room rm  (cost=0.00..1.15 rows=1 width=12) (actual time=0.001..0.002 rows=1 loops=1)
+                     Filter: (id = 5)
+                     Rows Removed by Filter: 11
+                     Buffers: shared hit=1
+               ->  Seq Scan on reservation r  (cost=0.00..413.07 rows=4 width=38) (actual time=0.216..0.715 rows=3 loops=1)
+                     Filter: ((status = ANY ('{ACTIVE,DONE}'::reservation_status[])) AND (room_id = 5) AND (((lower(period) AT TIME ZONE 'America/Recife'::text))::date = '2026-03-10'::date))
+                     Rows Removed by Filter: 12000
+                     Buffers: shared hit=113
+ Planning:
+   Buffers: shared hit=26
+ Planning Time: 0.110 ms
+ Execution Time: 0.750 ms
+(22 rows)
+
+=== DEPOIS: com indices ===
+CREATE INDEX
+CREATE INDEX
+ANALYZE
+--- Consulta A: historico do usuario 7 ---
+                                                                     QUERY PLAN                                                                     
+----------------------------------------------------------------------------------------------------------------------------------------------------
+ Hash Join  (cost=7.58..131.85 rows=198 width=62) (actual time=0.032..0.123 rows=201 loops=1)
+   Hash Cond: (r.room_id = rm.id)
+   Buffers: shared hit=101 read=2
+   ->  Nested Loop  (cost=6.31..128.90 rows=198 width=64) (actual time=0.025..0.087 rows=201 loops=1)
+         Buffers: shared hit=100 read=2
+         ->  Seq Scan on app_user u  (cost=0.00..1.62 rows=1 width=22) (actual time=0.002..0.003 rows=1 loops=1)
+               Filter: (id = 7)
+               Rows Removed by Filter: 49
+               Buffers: shared hit=1
+         ->  Bitmap Heap Scan on reservation r  (cost=6.31..125.29 rows=198 width=46) (actual time=0.022..0.072 rows=201 loops=1)
+               Recheck Cond: ((user_id = 7) AND (status = 'DONE'::reservation_status))
+               Heap Blocks: exact=99
+               Buffers: shared hit=99 read=2
+               ->  Bitmap Index Scan on idx_reservation_user_status  (cost=0.00..6.27 rows=198 width=0) (actual time=0.015..0.015 rows=201 loops=1)
+                     Index Cond: ((user_id = 7) AND (status = 'DONE'::reservation_status))
+                     Buffers: shared read=2
+   ->  Hash  (cost=1.12..1.12 rows=12 width=12) (actual time=0.005..0.005 rows=12 loops=1)
+         Buckets: 1024  Batches: 1  Memory Usage: 9kB
+         Buffers: shared hit=1
+         ->  Seq Scan on room rm  (cost=0.00..1.12 rows=12 width=12) (actual time=0.002..0.002 rows=12 loops=1)
+               Buffers: shared hit=1
+ Planning:
+   Buffers: shared hit=28 read=2
+ Planning Time: 0.160 ms
+ Execution Time: 0.137 ms
+(25 rows)
+
+--- Consulta B: agenda da sala 5 em 2026-03-10 ---
+                                                                         QUERY PLAN                                                                         
+------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Nested Loop  (cost=13.69..16.85 rows=4 width=58) (actual time=0.018..0.023 rows=3 loops=1)
+   Buffers: shared hit=6 read=2
+   ->  Seq Scan on room rm  (cost=0.00..1.15 rows=1 width=12) (actual time=0.002..0.002 rows=1 loops=1)
+         Filter: (id = 5)
+         Rows Removed by Filter: 11
+         Buffers: shared hit=1
+   ->  Hash Join  (cost=13.69..15.61 rows=4 width=52) (actual time=0.014..0.017 rows=3 loops=1)
+         Hash Cond: (u.id = r.user_id)
+         Buffers: shared hit=5 read=2
+         ->  Seq Scan on app_user u  (cost=0.00..1.50 rows=50 width=22) (actual time=0.001..0.002 rows=50 loops=1)
+               Buffers: shared hit=1
+         ->  Hash  (cost=13.64..13.64 rows=4 width=38) (actual time=0.011..0.011 rows=3 loops=1)
+               Buckets: 1024  Batches: 1  Memory Usage: 9kB
+               Buffers: shared hit=4 read=2
+               ->  Index Scan using idx_reservation_room_day on reservation r  (cost=0.29..13.64 rows=4 width=38) (actual time=0.009..0.010 rows=3 loops=1)
+                     Index Cond: ((room_id = 5) AND (((lower(period) AT TIME ZONE 'America/Recife'::text))::date = '2026-03-10'::date))
+                     Filter: (status = ANY ('{ACTIVE,DONE}'::reservation_status[]))
+                     Rows Removed by Filter: 1
+                     Buffers: shared hit=4 read=2
+ Planning:
+   Buffers: shared hit=7
+ Planning Time: 0.099 ms
+ Execution Time: 0.032 ms
+(23 rows)
+
