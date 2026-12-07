@@ -24,9 +24,6 @@ limite de reservas nem duração.
 10. [Desempenho: índices e EXPLAIN ANALYZE](#10-desempenho-índices-e-explain-analyze)
 11. [Concorrência: duas sessões simultâneas](#11-concorrência-duas-sessões-simultâneas)
 12. [Segurança: a role `app_reservas`](#12-segurança-a-role-app_reservas)
-13. [Requisitos do enunciado e onde cada um está](#13-requisitos-do-enunciado-e-onde-cada-um-está)
-14. [Decisões de projeto e limitações](#14-decisões-de-projeto-e-limitações)
-
 ---
 
 ## 1. Organização dos arquivos
@@ -705,43 +702,3 @@ functions.
 
 > A senha da role (`sql/07-security.sql`) é de desenvolvimento e está no repositório só para o
 > projeto rodar de ponta a ponta. Em um sistema real ela viria de um cofre de segredos.
-
-## 13. Requisitos do enunciado e onde cada um está
-
-| Requisito | Atendido por | Onde |
-|---|---|---|
-| App fina, 4 funcionalidades, sem ORM | `app.py` (psycopg, SQL escrito à mão) | seção 3 |
-| App não valida conflito, limite nem duração | Nenhuma regra em `app.py`; as mensagens vêm do banco | seções 3 e 6 |
-| ≥ 5 tabelas | 6 tabelas | seção 4.2 |
-| DER conceitual e lógico + 3FN | Diagramas e justificativa | seção 4 |
-| PK, FK com `ON DELETE` justificado, UNIQUE, NOT NULL, CHECK, ENUM | `sql/01-schematic.sql` | seção 5 |
-| `EXCLUDE USING gist` com `tstzrange` | `no_overlap` | seção 5 |
-| 2 triggers (auditoria + regra de negócio) | `trg_audit_reservation`, `trg_validate_reservation` | seção 6.1 |
-| `criar_reserva` e `taxa_ocupacao` | `create_reservation`, `occupancy_rate` (+ `cancel_reservation`) | seção 6.2 |
-| `RAISE EXCEPTION` com mensagens claras | Tabela de mensagens | seção 6.2 |
-| 2 views + 1 materializada | `v_daily_agenda`, `v_user_reservations`, `mv_monthly_occupancy` | seção 7 |
-| 5 consultas (JOIN, GROUP BY/HAVING, subconsulta, CTE, window) | `analysis/queries.sql` | seção 9 |
-| ≥ 10 mil reservas com `generate_series`/`random()` | 12.003 reservas | seção 8 |
-| 2 índices com EXPLAIN ANALYZE antes/depois e análise | `sql/06-indexes.sql`, `docs/performance.txt` | seção 10 |
-| Demonstração com 2 sessões simultâneas | `docs/concurrency.md` e capturas | seção 11 |
-| Role `app_reservas`: só EXECUTE em functions e SELECT em views | `sql/07-security.sql` | seção 12 |
-| Banco populado com salas, alunos e recursos | `sql/05-seed.sql` | seção 8 |
-
-## 14. Decisões de projeto e limitações
-
-- **Capacidade da sala.** A coluna `room.capacity` existe e é validada (`CHECK (capacity > 0)`),
-  mas a reserva não registra o número de participantes. Por isso o banco hoje **não** impede
-  reservar uma sala para mais pessoas do que cabem nela. Para validar isso seria preciso uma
-  coluna de participantes em `reservation` e uma checagem no trigger `trg_validate_reservation`.
-- **Fuso horário.** Os horários ficam em `TIMESTAMPTZ` (guardados em UTC) e são exibidos em
-  `America/Recife`. A data da agenda e o mês do relatório usam esse mesmo fuso.
-- **Horas disponíveis.** A taxa de ocupação assume 12 horas úteis por dia (constante dentro de
-  `occupancy_rate`). Troque-a se a instituição funcionar em outro horário.
-- **View materializada.** O relatório mensal reflete o momento do último `REFRESH`. Reservas
-  criadas depois só aparecem após novo refresh; meses sem nenhuma reserva não aparecem.
-- **Status `DONE`.** Nenhuma rotina converte reservas `ACTIVE` já passadas em `DONE`; o seed já as
-  cria como `DONE`. Num sistema real isso seria feito por uma tarefa agendada.
-- **Cancelar em vez de apagar.** Não existe `DELETE` de reservas: o histórico é preservado por
-  `RESTRICT` e pelo log, e o cancelamento é uma mudança de status.
-- **Limites escolhidos.** Duração máxima de 2 horas e no máximo 2 reservas ativas futuras por
-  usuário; o enunciado sugere 3 como exemplo, mas deixa o valor livre.
